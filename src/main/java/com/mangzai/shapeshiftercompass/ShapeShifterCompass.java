@@ -45,6 +45,7 @@ public class ShapeShifterCompass implements ClientModInitializer {
         ToolRegistry.register(new com.mangzai.shapeshiftercompass.tools.PlayerStatusTool());
         ToolRegistry.register(new WebSearchTool());
         ToolRegistry.register(new com.mangzai.shapeshiftercompass.tools.SeedTool());
+        ToolRegistry.register(new com.mangzai.shapeshiftercompass.tools.SeedMapTool());
         ToolRegistry.register(new com.mangzai.shapeshiftercompass.tools.LocateTool());
         ToolRegistry.register(new com.mangzai.shapeshiftercompass.tools.RunCommandTool());
         ToolRegistry.register(new com.mangzai.shapeshiftercompass.tools.SetPlayerDataTool());
@@ -64,7 +65,7 @@ public class ShapeShifterCompass implements ClientModInitializer {
     public void onInitializeClient() {
         CompassConfig.load();
         com.mangzai.shapeshiftercompass.config.PromptStore.load();
-        KnowledgeBase.load();
+        com.mangzai.shapeshiftercompass.knowledge.CompassLibraries.register();
         ConversationStore.load();
         com.mangzai.shapeshiftercompass.memory.MemoryStore.load();
 
@@ -121,6 +122,6 @@ public class ShapeShifterCompass implements ClientModInitializer {
             }
         });
 
-        LOGGER.info("Shape Shifter's Compass initialized (client-only).");
+        LOGGER.info("Shape Shifter's Compass client initialized.");
     }
 }

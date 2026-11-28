@@ -1,0 +1,54 @@
+import groovy.json.JsonOutput
+import java.security.MessageDigest
+
+// Adapt the maintained snapshots at build time, so refreshing their source regenerates the pack.
+def corpus = file("src/main/resources/assets/ssc_compass/knowledge")
+def destination = layout.buildDirectory.dir("generated/compass-pack")
+def generatePack = tasks.register("generateCompassPack") {
+    inputs.dir(corpus)
+    inputs.property("minecraft", project.minecraft_version)
+    outputs.dir(destination)
+    doLast {
+        File root = destination.get().asFile
+        project.delete(root)
+        File base = new File(root, "resourcepacks/compass_library")
+        base.mkdirs()
+        def packFormat = project.minecraft_version == "1.20.1" ? 15 : 34
+        new File(base, "pack.mcmeta").setText(JsonOutput.toJson([pack:[pack_format:packFormat, description:"Compass · SSC / SSCA"]]), "UTF-8")
+        fileTree(corpus) { include "core/**/*.md", "generated/**/*.md" }.files.sort().each { file ->
+            def relative = corpus.toPath().relativize(file.toPath()).toString().replace('\\','/')
+            def key = relative.replace('/','_').replaceFirst(/\.md$/, '')
+            def db = new File(base, "assets/ssc_compass/compass/databases/" + key)
+            db.mkdirs()
+            def raw = file.getText("UTF-8").replace("\r\n","\n")
+            def scope = raw =~ /<!-- compass: mod=([\w-]+) version=([^\s]+) -->/
+            def versions = scope.find() ? [(scope.group(1)):scope.group(2)] : [:]
+            def entries = [], sections = [], duplicates = [:]
+            raw.replaceAll(/<!-- compass: mod=([\w-]+) version=([^\s]+) -->/,"").split(/(?m)^#{1,3}\s+/).each { part ->
+                def clean = part.strip()
+                if (!clean.isEmpty()) {
+                    def lines = clean.split("\n",2)
+                    def title = lines[0].strip()
+                    def body = lines.size()==2 ? lines[1].strip() : title
+                    if (!body.isEmpty()) {
+                        def count = duplicates.get(title,0)
+                        duplicates[title] = count + 1
+                        def anchor = MessageDigest.getInstance("SHA-256").digest((title+"\n"+count).getBytes("UTF-8")).encodeHex().toString().take(16)
+                        entries << [id:"ssc_compass:" + key + "." + anchor]
+                        sections << "## " + title + "\n\n" + body
+                    }
+                }
+            }
+            def meta = [format:"ssc_compass:database",schema_version:1,id:"ssc_compass:"+key,
+                name:relative,description:"SSC / SSCA · "+relative,role:"client",type:"mods",
+                related:false,versions:versions,entries:entries]
+            new File(db,"database.json").setText(JsonOutput.toJson(meta),"UTF-8")
+            new File(db,"content.md").setText(sections.join("\n\n")+"\n","UTF-8")
+        }
+    }
+}
+tasks.named("processResources") {
+    dependsOn(generatePack)
+    from(destination)
+    exclude("assets/ssc_compass/knowledge/**/*.md")
+}

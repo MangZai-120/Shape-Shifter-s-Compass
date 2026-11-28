@@ -7,12 +7,12 @@ public final class SpellbookTargeting {
         if (requested.equals("auto")) {
             if (equipped) return "equipped";
             if (held) return "held";
-            throw new IllegalArgumentException("当前主副手和饰品槽都没有可操作的月尘魔法书。书仅在背包或未选中的快捷栏里时，请先拿到手上或佩戴。");
+            throw new IllegalArgumentException("你手上和饰品槽里都没有月尘魔法书。先把想加经验的那本拿在手里，或者戴上它。");
         }
         if (requested.equals("equipped") && equipped) return "equipped";
         if (requested.equals("held") && held) return "held";
-        if (requested.equals("equipped")) throw new IllegalArgumentException("未执行：当前没有佩戴书。" + (held ? "手上有书，可改用target=held；不能据此说服务器不支持佩戴书。" : "请先佩戴月尘魔法书。"));
-        if (requested.equals("held")) throw new IllegalArgumentException("未执行：当前主副手没有书。" + (equipped ? "饰品槽内有佩戴书，可改用target=equipped或auto；不能据此说服务器不支持佩戴书。" : "请先选中快捷栏中的魔法书或放到副手。"));
+        if (requested.equals("equipped")) throw new IllegalArgumentException("你现在没戴月尘魔法书。" + (held ? "手里那本我没动。想给它加经验的话，跟我说「给手里的书加经验」就行。" : "先把书戴到饰品槽里吧。"));
+        if (requested.equals("held")) throw new IllegalArgumentException("你手上没拿月尘魔法书。" + (equipped ? "饰品槽里那本我没动。要加的是那本的话，可以说「给戴着的书加经验」。" : "先在快捷栏选中它，或者把它拿到副手。"));
         throw new IllegalArgumentException("target只能是auto、equipped或held。");
     }
 }

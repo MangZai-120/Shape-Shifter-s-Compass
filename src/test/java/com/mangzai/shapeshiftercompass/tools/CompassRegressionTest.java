@@ -117,13 +117,14 @@ public final class CompassRegressionTest {
         check(!Files.exists(root.resolve("wiki")), "unversioned external wiki excluded");
         check(Files.exists(root.resolve("licenses/CC-BY-NC-SA-4.0.txt")), "detailed wiki license included");
         KnowledgeIndex index = new KnowledgeIndex();
-        try (var paths = Files.walk(root)) {
-            for (Path p : paths.filter(f -> f.toString().endsWith(".md")).sorted().toList()) {
-                String md = Files.readString(p, StandardCharsets.UTF_8);
-                check(!md.contains("????"), "UTF-8 text: " + p.getFileName());
-                check(!p.toString().contains("lore"), "no lore imports");
-                check(!md.contains("逆向解析某位灵界之主尸骸"), "codex backstory is not gameplay knowledge");
-                index.add(root.relativize(p).toString(), md);
+        Path library=Path.of("build/resources/main/resourcepacks/compass_library");
+        var databases=com.mangzai.shapeshiftercompass.knowledge.PackFiles.read(library);
+        for(var db:databases.values()) {
+            String scope=db.versions().entrySet().stream().map(e -> "<!-- compass: mod="+e.getKey()+" version="+e.getValue()+" -->\n").findFirst().orElse("");
+            for(var article:db.articles()) {
+                check(!article.text().contains("????"),"UTF-8 text: "+db.id());
+                check(!article.text().contains("逆向解析某位灵界之主尸骸"),"codex backstory is not gameplay knowledge");
+                index.add(db.name().replace('/', java.io.File.separatorChar),scope+"## "+article.title()+"\n"+article.text());
             }
         }
         check(index.size() > 2000, "expanded corpus contains more than 2000 scoped entries");
@@ -144,6 +145,21 @@ public final class CompassRegressionTest {
             String rune = index.search("普通卷轴", 3, env);
             check(rune.contains("外环为空"), "foundation-only scroll correction retained");
         }
+        for (String version : List.of("8.0.1-dev.99", "8.0.1-dev.100", "8.0.1-dev.101")) {
+            var env = Map.of("shape-shifter-curse", "1.10.0", "ssc_addon", version);
+            String form = index.search("ssc_addon:allay_crystal_sound", 3, env);
+            check(form.contains("addon-main-forms.md") && form.contains("Origin 数据 ID：ssc_addon:form_allay_sp"),
+                    "actual form registry ID and its separate Origin mapping for " + version);
+            String talent = index.search("ssc_addon:snow_fox_super_dive", 3, env);
+            check(talent.contains("addon-main-powers.md"), "talent-granted power can be retrieved");
+            String route = index.search("ssc_addon:snow_fox_upgrade 进化石", 3, env);
+            check(route.contains("addon-main-evolution.md") && route.contains("ssc_addon:snow_fox_frost_spirit"),
+                    "progression snow fox uses its current evolution path");
+        }
+        for (String other : List.of("8.0.0-magic-dev.4", "8.0.1-dev.98", "8.1.0-alpha")) {
+            check(!index.search("ssc_addon:allay_crystal_sound", 8, Map.of("ssc_addon", other)).contains("addon-main-"),
+                    "current add-on snapshot excludes old or unrelated versions");
+        }
         System.out.println("Compass regression PASS: " + checks + " checks; " + index.size()
                 + " entries; reflection fixtures and packaged version filtering. Live game NOT tested.");
     }
@@ -152,5 +168,6 @@ public final class CompassRegressionTest {
         reflection();
         indexContracts();
         corpus();
+        com.mangzai.shapeshiftercompass.knowledge.DatabaseRegression.run();
     }
 }

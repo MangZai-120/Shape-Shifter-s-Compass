@@ -84,3 +84,5 @@ jar {
     from('THIRD_PARTY.md')
     from('LICENSE') { rename { 'LICENSE_ssc_compass' } }
 }
+
+apply from: 'gradle/knowledge-pack.gradle'

@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Compass · 资料工坊</title><link rel="stylesheet" href="studio.css"><script defer src="studio.js"></script><script defer src="editor.js"></script></head>
+<body><aside><header><img src="compass.png" alt=""><div><small>SHAPE SHIFTER’S COMPASS</small><strong>资料工坊</strong></div></header>
+<div class="side-tools"><button id="newPack">新建资源包</button><button id="import">导入 ZIP</button><input id="files" type="file" accept=".zip" multiple hidden></div>
+<nav aria-label="资源包和数据库" id="tree"></nav><div class="side-foot">修改保存在本页，导出 ZIP 后可继续编辑。</div></aside>
+<main><div class="crumb"><span>Compass Wiki</span>　/　资料工坊　/　<b id="crumb"></b></div>
+<div class="headline"><div><div class="eyebrow">资源包编辑器</div><h1 id="heading"></h1></div><div class="actions"><button id="validate">检查当前包</button><button class="primary" id="export">导出资源包</button></div></div>
+<div class="tabs" role="tablist"><button data-tab="edit">数据库</button><button data-tab="preview">阅读预览</button><button data-tab="release">服务器发布</button><button data-tab="source">源文件</button></div>
+<div id="notice" role="status" aria-live="polite" hidden></div><section id="panel"></section></main>
+<dialog id="dialog"><form method="dialog"><h2 id="dialogTitle"></h2><div id="dialogFields"></div><footer><button value="cancel" formnovalidate>取消</button><button class="primary" value="ok">确定</button></footer></form></dialog></body></html>

@@ -26,6 +26,10 @@ public final class KnowledgeIndex {
         }
     }
 
+    public void addArticle(String source, String title, String body) {
+        entries.add(new Entry(title, body, source, "", "*"));
+    }
+
     public int size() { return entries.size(); }
 
     private static boolean applies(Entry e, Map<String, String> versions) {

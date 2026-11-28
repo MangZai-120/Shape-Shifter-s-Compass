@@ -6,7 +6,7 @@
 
 ### In-Game AI Assistant · Built for Shape Shifter's Curse (SSC) & Addon (SSCA)
 
-Fabric 1.21.1 · Client-side Mod · OpenAI-Compatible API · `1.1.4+mc1.21.1`
+Fabric 1.21.1 · Client-side Mod · OpenAI-Compatible API · `1.2.2+mc1.21.1`
 
 </div>
 
@@ -16,16 +16,16 @@ Fabric 1.21.1 · Client-side Mod · OpenAI-Compatible API · `1.1.4+mc1.21.1`
 
 **Shape Shifter's Compass** is a client-side mod that brings a large language model into Minecraft. It exists as a "dedicated assistant" for **Shape Shifter's Curse and its addon** — it can **read your inventory, equipment, trinkets, crafting grid, current form and skill cooldowns**, **search the built-in SSC/SSCA knowledge base** to answer questions about form evolution, Lunar Marrow Ring, whitelist and other mechanics, and (when **cheats are enabled**) help you **execute commands, locate structures, and give items**. It also uses the **same algorithm as AppleSkin** to precisely calculate a food's hunger and saturation, telling you whether "feeding a Gold Carrot to your Familiar actually does anything".
 
-> Author: MangZai-120 · License: MIT · Environment: Client-side only
+> Author: MangZai-120 · License: MIT · Environment: Client, optional server installation for database synchronization
 
 ---
 
 ## Core Features
 
 - 🧭 **HUD Floating Ball + Small Window**: Always on screen without blocking gameplay; press **K** to bring up the interactive window, click the "▢" in the title bar to expand the full window.
-- 🛠️ **21 Built-in Tools**: The AI can read your game state, get precise food values, search the knowledge base, perform web search, and (with cheats) execute commands — **reads only your own data; cheat tools are server-side permission enforced**.
+- 🛠️ **22 Built-in Tools**: The AI can read your game state, get precise food values, search the knowledge base, perform web search, and (with cheats) execute commands — **reads only your own data; cheat tools are server-side permission enforced**.
 - 🍗 **AppleSkin-Style Food Values**: `get_food_info` / `get_inventory` / `get_equipment` all include a food's hunger value, saturation restore (`hunger × saturation coefficient × 2`), whether it's edible right now, and status effects; with Apoli installed, the current form's `modify_food` modifier is applied.
-- 📚 **SSC/SSCA Knowledge Base**: Built-in entries for forms, evolution, mechanics, and commands (`knowledge/core/`); extend by simply dropping `.md` files into the directory.
+- 📚 **Resource-pack knowledge**: Toggle the built-in pack, load personal libraries, and optionally sync version-scoped entries from the current server. Open the [offline authoring toolkit](tools/compass-studio/README.md) to create, validate and export packs.
 - 💬 **WeChat-Style Bubble Window**: Local typewriter effect, scrollbar, session list, ↑↓ history navigation.
 - 🔒 **Anti-Jailbreak Identity**: The system prompt locks the Compass role — no matter what the player says, it won't break character.
 - ⚙️ **Multi-Vendor Presets**: OpenAI / z.ai GLM / DeepSeek / Moonshot / OpenRouter / OpenCode Zen / Custom, one-click switching (**DeepSeek V4 Flash recommended**).
@@ -70,6 +70,7 @@ The AI auto-invokes the following tools as needed (function calling). **Read-onl
 | `get_player_status` | Read-only | Health/hunger/saturation/armor/XP/coordinates/dimension/status effects/attributes |
 | `web_search` | Read-only · Async | Web search (web / Minecraft Wiki / Wikipedia) |
 | `get_seed` | Read-only | World seed (read directly in single-player; on a server, prompts `/seed`) |
+| `query_seed_map` | Local prediction | Find vanilla structures and biomes near the player, sample the current biome, estimate spawn, or check a slime chunk. Needs the integrated world seed, Compass cheat mode, and permission level 2. |
 | `list_mods` | Read-only | List loaded mods' id / name / version |
 | `get_food_info` | Read-only | Precise values for any food (AppleSkin's algorithm; applies form modifier when Apoli is present) |
 | `locate_structure` | 🔒Cheat · Async | Locate the nearest structure or biome |
@@ -80,6 +81,8 @@ The AI auto-invokes the following tools as needed (function calling). **Read-onl
 > Command feedback from cheat tools is suppressed by `ChatHudMixin` — **written only to the backend log, not shown in the player's chat**; the `/locate` coordinate feedback is first parsed by `LocateTool` before being swallowed.
 
 ---
+
+The JAR includes the cubiomes predictor for Windows x64, Linux x64/ARM64, and Intel/Apple Silicon macOS. It loads on the first valid query. Custom world generation and chunks generated in an older version can differ from vanilla predictions.
 
 ## Configuration
 
@@ -119,6 +122,8 @@ Any **OpenAI-compatible** endpoint can be connected (just fill in `baseUrl` + `a
 ---
 
 ## System Prompt Customization
+
+The built-in plain-speech skill applies to existing and new chats. Ask for just the coordinates or for a step-by-step walkthrough. Your custom system prompt is still included.
 
 Compass's system prompt is deeply customized for SSC/SSCA, with key rules:
 

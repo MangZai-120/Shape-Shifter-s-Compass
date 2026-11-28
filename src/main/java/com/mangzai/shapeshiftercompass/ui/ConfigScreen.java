@@ -58,7 +58,7 @@ public class ConfigScreen extends CompassScreen {
         // 根据屏幕高度自适应缩放：估算内容总高，若超出可用高度则按比例缩小（整体至少缩 15%）�?
         // 控件数：厂商/baseUrl/apiKey/model/思考模�?思考深�?布局编辑/(作弊)/保存关闭
         boolean isOp = com.mangzai.shapeshiftercompass.ai.CheatGuard.isOp();
-        int rows = 8 + (isOp ? 1 : 0); // 保存关闭�?1 �?
+        int rows = 10 + (isOp ? 1 : 0); // 保存关闭�?1 �?
         int estHeight = 40 + rows * 30 + 20; // 起始40 + 每行�?0 + 底部余量
         int availHeight = this.height - 20; // 留顶部标�?
         // 默认整体�?15%（用户要求），若仍超出则进一步缩
@@ -149,6 +149,16 @@ public class ConfigScreen extends CompassScreen {
         y += stepSmall;
 
         // 作弊开关：�?op 玩家可见可开
+        addDrawableChild(CyclingButtonWidget.onOffBuilder(cfg.syncServerDatabases)
+                .build(x, y, W, btnH, Text.translatable("ssc_compass.config.database_sync"), (button, value) -> {
+                    cfg.syncServerDatabases = value;
+                    CompassConfig.save();
+                    com.mangzai.shapeshiftercompass.knowledge.CompassLibraries.restart();
+                }));
+        y += stepSmall;
+        addDrawableChild(ButtonWidget.builder(Text.translatable("ssc_compass.config.database_refresh"),
+                button -> com.mangzai.shapeshiftercompass.knowledge.CompassLibraries.restart()).dimensions(x,y,W,btnH).build());
+        y += stepSmall;
         if (isOp) {
             addDrawableChild(CyclingButtonWidget.onOffBuilder(cfg.cheatEnabled)
                     .build(x, y, W, btnH, Text.translatable("ssc_compass.config.cheat"),

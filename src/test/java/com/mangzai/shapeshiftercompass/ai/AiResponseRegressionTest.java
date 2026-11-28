@@ -17,6 +17,15 @@ public final class AiResponseRegressionTest {
                 + "</"+prefix+"invoke>\n</"+prefix+root+">";
     }
     public static void run() {
+        var oldChat = java.util.List.of(new ChatMessage("system","外置提示词"),new ChatMessage("user","只给坐标"));
+        var outgoing = AiClient.requestMessages(oldChat, "zh_cn", "permission check", "saved memory", "version evidence");
+        var repeated = AiClient.requestMessages(oldChat, "zh_cn", "permission check", "saved memory", "version evidence");
+        String runtime = outgoing.get(outgoing.size()-1).getAsJsonObject().get("content").getAsString();
+        check(runtime.contains("出了！这一趟值了。") && runtime.contains("结果未确认") && runtime.contains("version evidence"),
+                "live request includes tone skill together with current evidence");
+        check(outgoing.equals(repeated) && oldChat.size()==2 && outgoing.toString().contains("外置提示词")
+                && outgoing.toString().contains("permission check") && outgoing.toString().contains("saved memory"),
+                "old and custom prompts survive without accumulating style instructions");
         requestPolicy();
         commandTree();
         localActions();
@@ -40,7 +49,7 @@ public final class AiResponseRegressionTest {
         check(TextToolCalls.containsMarkup(text) && !TextToolCalls.containsMarkup("Added 1000 experience."), "bad markup is not a successful natural language reply");
         var outcomes = new ToolOutcomes();
         JsonObject args = JsonParser.parseString("{\"amount\":1000,\"target\":\"equipped\"}").getAsJsonObject();
-        check(outcomes.fallback("Empty response").contains("未执行任何"), "empty model reply accurately says no tools ran");
+        check(outcomes.fallback("Empty response").contains("没在游戏里执行任何操作"), "empty model reply accurately says no tools ran");
         outcomes.record("add_spellbook_experience", args, "已为佩戴的月尘魔法书增加1000点经验，当前经验为1000.0。");
         check(outcomes.previousMutation("add_spellbook_experience", JsonParser.parseString("{\"target\":\"equipped\",\"amount\":1000}").getAsJsonObject()) != null, "argument order cannot bypass duplicate grant protection");
         check(outcomes.fallback("Empty response").contains("当前经验为1000.0"), "actual result survives empty summary");
@@ -148,7 +157,7 @@ public final class AiResponseRegressionTest {
         check(LocalActionRouter.latest(java.util.List.of(new ChatMessage("user",generic[0]),new ChatMessage("assistant","confirmed")))==null,"old request is not replayed when no new user action exists");
         for(String target:new String[]{"held","equipped"}) {
             try { com.mangzai.shapeshiftercompass.tools.SpellbookTargeting.resolve(target,target.equals("equipped"),target.equals("held"));throw new AssertionError("wrong book selected"); }
-            catch(IllegalArgumentException expected) { check(expected.getMessage().contains("不能据此说服务器不支持"),"missing target does not become a false server capability claim"); }
+            catch(IllegalArgumentException expected) { check(expected.getMessage().contains("没动") && !expected.getMessage().contains("服务器不支持"),"missing target leaves the other book untouched without claiming a server limitation"); }
         }
         var feedback=CommandFeedbackSuppressor.awaitSpellbookFeedback();
         check(!CommandFeedbackSuppressor.shouldSuppress(net.minecraft.text.Text.literal("ordinary unrelated chat")) && !feedback.isDone(),"unrelated chat cannot confirm an experience grant");

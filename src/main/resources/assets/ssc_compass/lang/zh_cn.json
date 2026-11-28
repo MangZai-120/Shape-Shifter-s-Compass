@@ -55,5 +55,7 @@
   "ssc_compass.overlay.close": "关闭",
   "ssc_compass.overlay.no_ssc": "您未加载幻形者诅咒模组",
   "ssc_compass.chat.evidence": "依据",
-  "ssc_compass.chat.no_evidence": "此回答没有保存可展开的查询依据。"
+  "ssc_compass.chat.no_evidence": "此回答没有保存可展开的查询依据。",
+  "ssc_compass.config.database_sync": "同步服务器数据库",
+  "ssc_compass.config.database_refresh": "重新同步资料"
 }

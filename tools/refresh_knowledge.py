@@ -23,7 +23,12 @@ def props(path):
     return dict(re.findall(r"^\s*(\w+)\s*=\s*(.*?)\s*$", path.read_text("utf-8"), re.M))
 
 
-def generate(label, mod, version, files, lang, provenance):
+def form_aliases(migration, namespace):
+    return {f"{namespace}:{old}": f"{namespace}:{new}" for old, new in
+            re.findall(r'alias\(aliases, "([^"]+)", "([^"]+)"\)', migration)}
+
+
+def generate(label, mod, version, files, lang, provenance, aliases=None):
     hashes = {}
     sections = {key: [] for key in ("forms", "powers", "items", "recipes", "spells")}
 
@@ -40,16 +45,18 @@ def generate(label, mod, version, files, lang, provenance):
     def add(kind, title, body, source):
         sections[kind].append(f"## {title}\n\n{body}\n\n来源：{source}；{provenance}。数值是出厂默认，服务器配置与数据包优先。\n")
 
-    prefix = "data/shape-shifter-curse/" if mod == "shape-shifter-curse" else "data/my_addon/"
+    namespaces = ("shape-shifter-curse",) if mod == "shape-shifter-curse" else ("ssc_addon", "my_addon")
+    origins = tuple(f"data/{namespace}/origins/form_" for namespace in namespaces)
     used_powers = set()
     for name in sorted(files):
-        if not name.startswith(prefix + "origins/form_") or not name.endswith(".json"):
+        if not name.startswith(origins) or not name.endswith(".json"):
             continue
         obj = read(name)
         namespace = name.split("/")[1]
         path = Path(name).stem.removeprefix("form_")
-        form_id = f"{namespace}:{path}"
-        codex = f"codex.form.{namespace}.{path}"
+        origin_form = f"{namespace}:{path}"
+        form_id = (aliases or {}).get(origin_form, origin_form)
+        codex = "codex.form." + form_id.replace(":", ".")
         title = tr(obj.get("name")) or lang.get(f"origin.{namespace}.form_{path}.name") or lang.get(codex + ".name") or path
         powers = list(dict.fromkeys(obj.get("powers", [])))
         used_powers.update(powers)
@@ -80,7 +87,16 @@ def generate(label, mod, version, files, lang, provenance):
         body += "挂载能力：" + "、".join(powers) if powers else "无 Origin 能力（临时/初始形态请结合状态工具判断）。"
         add("forms", f"{title} {form_id}", body, name)
 
-    for power_id in sorted(used_powers):
+    if not sections["forms"] or not used_powers:
+        raise ValueError(f"{label}: no forms or referenced powers found in {origins}")
+    powers_to_index = used_powers.copy()
+    if label == "addon-main":
+        # Some powers are granted by talents or equipment and never appear in an Origin's powers array.
+        for name in files:
+            match = re.fullmatch(r"data/(ssc_addon|my_addon)/powers/(.+)\.json", name)
+            if match:
+                powers_to_index.add(f"{match[1]}:{match[2]}")
+    for power_id in sorted(powers_to_index):
         namespace, path = power_id.split(":", 1)
         name = f"data/{namespace}/powers/{path}.json"
         if name not in files:
@@ -160,26 +176,54 @@ def addon_snapshot(path, label):
         if name.endswith("/lang/zh_cn.json"):
             lang.update(json.loads(data))
     commit = subprocess.check_output(["git", "-c", "safe.directory=" + path.resolve().as_posix(), "-C", str(path), "rev-parse", "HEAD"], text=True).strip()
-    docs, manifest = generate(label, "ssc_addon", properties["mod_version"], files, lang,
-                              f"SSCA {properties['mod_version']} 源码 {commit[:12]}，SSC {properties['ssc_version']}")
+    java_root = path / "src/main/java/net/jackcooper/shapeShifterCurseAddon"
+    inputs = {}
+    def java(name):
+        p = java_root / name
+        inputs[p.relative_to(path).as_posix()] = digest(p.read_bytes())
+        return re.sub(r"//[^\n]*|/\*.*?\*/", "", p.read_text("utf-8"), flags=re.S)
+    aliases = {}
+    if (java_root / "util/FormIdMigration.java").is_file():
+        migration = java("util/FormIdMigration.java")
+        namespace = next(ns for ns in ("ssc_addon", "my_addon") if any(
+            name.startswith(f"data/{ns}/origins/form_") for name in files))
+        aliases = form_aliases(migration, namespace)
+    provenance = f"SSCA {properties['mod_version']} 源码 {commit[:12]}，SSC {properties['ssc_version']}"
+    if label == "addon-main":
+        provenance = f"SSCA {properties['mod_version']} 主线工作树，基线 {commit[:12]}，SSC {properties['ssc_version']}"
+    docs, manifest = generate(label, "ssc_addon", properties["mod_version"], files, lang, provenance, aliases)
     manifest["commit"] = commit
     manifest["ssc_version"] = properties["ssc_version"]
     manifest["inputs_sha256"].update({n: digest(d) for n, d in files.items() if n.endswith("/lang/zh_cn.json")})
-    java_root = path / "src/main/java/net/jackcooper/shapeShifterCurseAddon"
-    def java(name):
-        p = java_root / name
-        manifest["inputs_sha256"][p.relative_to(path).as_posix()] = digest(p.read_bytes())
-        return re.sub(r"//[^\n]*|/\*.*?\*/", "", p.read_text("utf-8"), flags=re.S)
     constants = {key: f"{ns}:{value}" for key, ns, value in re.findall(
         r'(\w+)\s*=\s*new Identifier\("([^"]+)",\s*"([^"]+)"\)', java("util/FormIdentifiers.java"))}
-    ring = {f"{ns}:{value}": f"{tns}:{target}" for ns, value, tns, target in re.findall(
-        r'registerUpgrade\("([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"\)', java("SpUpgradeItem.java"))}
+    ring = {}
+    ring_code = java("SpUpgradeItem.java")
+    for ns, value, tns, target in re.findall(
+            r'registerUpgrade\("([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"\)', ring_code):
+        start_id, target_id = f"{ns}:{value}", f"{tns}:{target}"
+        ring[aliases.get(start_id, start_id)] = aliases.get(target_id, target_id)
     stone = {}
-    for ns, value, target in re.findall(
-        r'playerFormID.equals\(new Identifier\("([^"]+)",\s*"([^"]+)"\)\)\)\s*\{\s*targetFormId\s*=\s*([^;]+);', java("EvolutionStoneItem.java")):
-        literal = re.search(r'new Identifier\("([^"]+)",\s*"([^"]+)"\)', target)
-        stone[f"{ns}:{value}"] = f"{literal[1]}:{literal[2]}" if literal else constants[target.strip().split(".")[-1]]
-    assert len(ring) == 11 and len(stone) == 11, "Evolution layout changed; review extraction before publishing"
+    identifier = r'(?:new Identifier\("[^"]+",\s*"[^"]+"\)|(?:[\w.]+\.)?FormIdentifiers\.\w+)'
+    def resolve(expr):
+        literal = re.fullmatch(r'new Identifier\("([^"]+)",\s*"([^"]+)"\)', expr)
+        value = f"{literal[1]}:{literal[2]}" if literal else constants[expr.split(".")[-1]]
+        return aliases.get(value, value)
+    stone_code = java("EvolutionStoneItem.java")
+    for start, target in re.findall(r'playerFormID.equals\((' + identifier + r')\)\)\s*\{\s*targetFormId\s*=\s*(' + identifier + r');', stone_code):
+        stone[resolve(start)] = resolve(target)
+    assignments = [s.strip() for s in re.findall(r'\btargetFormId\s*=\s*([^;]+);', stone_code)]
+    if not stone or ring.keys() != stone.keys() or len(stone) != sum(s != "null" for s in assignments):
+        raise ValueError("Evolution layout changed; review extraction before publishing")
+    if label == "addon-main":
+        registered = {constants[k] for k in re.findall(r'new\s+\w+\(FormIdentifiers\.(\w+)\)', java("forms/SscAddonForms.java"))}
+        origins = {f"{p.split('/')[1]}:{Path(p).stem.removeprefix('form_')}" for p in files
+                   if p.startswith(("data/ssc_addon/origins/form_", "data/my_addon/origins/form_"))}
+        if {aliases.get(origin, origin) for origin in origins} != registered:
+            raise ValueError("Origin files and registered SSCA forms disagree")
+        if not (set(stone.values()) | set(ring.values())) <= registered:
+            raise ValueError("An evolution points to an unregistered SSCA form")
+        java("evolution/EvolutionManager.java")
     def form_name(identifier):
         ns, value = identifier.split(":")
         return lang.get(f"origin.{ns}.form_{value}.name", lang.get(f"codex.form.{ns}.{value}.name", identifier))
@@ -190,12 +234,17 @@ def addon_snapshot(path, label):
             text += f"月髓十字环（月髓环）：→ {form_name(ring[start])} {ring[start]}，要求诅咒之月实际夜晚。\n"
         if start in stone:
             text += f"进化石：→ {form_name(stone[start])} {stone[start]}，不要求诅咒之月夜。\n"
-        text += "如果当前起点属于SSCA进化路线，必须满足路线与全部分支解锁门控；普通原版起点不受该路线门控。两种道具的分支不能互换。\n"
+        if label == "addon-main":
+            text += "处于进化路线的玩家须满足该路线的等级与分支条件，所选分支须与道具的目标形态一致。\n"
+        else:
+            text += "如果当前起点属于SSCA进化路线，必须满足路线与全部分支解锁门控；普通原版起点不受该路线门控。两种道具的分支不能互换。\n"
         text += "已是SP形态时不要在诅咒之月乱用月髓环：代码存在爆炸和致死惩罚；特定临时形态的免费回退单独处理。\n"
-        text += f"来源：SpUpgradeItem.UPGRADE_MAP、EvolutionStoneItem.finishUsing、EvolutionManager.canUpgradeFoxEvolve；SSCA {properties['mod_version']}。\n"
+        gate = "canEvolveTo" if label == "addon-main" else "canUpgradeFoxEvolve"
+        text += f"来源：SpUpgradeItem.UPGRADE_MAP、EvolutionStoneItem.finishUsing、EvolutionManager.{gate}；SSCA {properties['mod_version']}。\n"
         parts.append(f"## {form_name(start)} {start} 月髓环与进化石进化路线\n\n{text}")
     docs[f"{label}-evolution.md"] = f"<!-- compass: mod=ssc_addon version={properties['mod_version']} -->\n\n" + "\n".join(parts)
     manifest["counts"]["evolution"] = len(parts)
+    manifest["inputs_sha256"].update(inputs)
     return docs, manifest
 
 
@@ -235,37 +284,88 @@ def wiki_snapshot(path):
     return docs, {"version": "1.10.0", "commit": commit, "license": "CC-BY-NC-SA-4.0", "inputs_sha256": hashes}
 
 
+def include_equivalent_jars(source, jars, docs, manifest):
+    """Only extend exact-version matching when the packaged knowledge and evolution code agree."""
+    properties = props(source / "gradle.properties")
+    current = source / "build/libs" / f"{properties['archives_base_name']}-{properties['mod_version']}.jar"
+    java_prefix = "src/main/java/"
+    classes = [name.removeprefix(java_prefix).removesuffix(".java") + ".class"
+               for name in manifest["inputs_sha256"] if name.startswith(java_prefix)]
+    migration = (source / java_prefix / "net/jackcooper/shapeShifterCurseAddon/util/FormIdMigration.java").read_text("utf-8")
+    aliases = form_aliases(migration, "ssc_addon")
+    version = properties["mod_version"]
+    registry_docs = {k: v for k, v in docs.items() if k != "addon-main-evolution.md"}
+    verified = {}
+    with zipfile.ZipFile(current) as baseline:
+        expected = {name: baseline.read(name) for name in classes}
+    for path in [current, *jars]:
+        with zipfile.ZipFile(path) as jar:
+            meta = json.loads(jar.read("fabric.mod.json"))
+            if meta["id"] != "ssc_addon" or (path == current and meta["version"] != version):
+                raise ValueError(f"Incorrect baseline or add-on JAR: {path}")
+            if any(jar.read(name) != data for name, data in expected.items()):
+                raise ValueError(f"Packaged form/evolution code differs: {path}")
+            files = {n: jar.read(n) for n in jar.namelist() if n.endswith(".json") and n.startswith("data/")}
+            lang = json.loads(jar.read("assets/ssc_addon/lang/zh_cn.json"))
+        actual, _ = generate("addon-main", "ssc_addon", version, files, lang, manifest["provenance"], aliases)
+        if actual != registry_docs:
+            raise ValueError(f"Packaged knowledge differs from the source snapshot: {path}")
+        verified[meta["version"]] = digest(path.read_bytes())
+    scope = ",".join(verified)
+    for name in docs:
+        docs[name] = docs[name].replace(f"version={version} -->", f"version={scope} -->", 1)
+    manifest["verified_jars_sha256"] = verified
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("ssc192", "ssc110", "addon192", "addon110"):
-        parser.add_argument("--" + key, type=Path, required=True)
+        parser.add_argument("--" + key, type=Path)
+    parser.add_argument("--addon-main", type=Path, help="Refresh the current SSCA snapshot, preserving historical versions")
+    parser.add_argument("--compatible-jar", type=Path, action="append", default=[],
+                        help="An additional SSCA release JAR to verify against the current build before including its exact version")
     parser.add_argument("--check", action="store_true", help="Compare without writing")
-    parser.add_argument("--wiki", type=Path, required=True, help="Local clone of LynxCatTheThird/SSC-wiki")
+    parser.add_argument("--wiki", type=Path, help="Local clone of LynxCatTheThird/SSC-wiki")
     args = parser.parse_args()
-    all_docs, manifests = {}, {}
-    for key, loader in (("ssc192", jar_snapshot), ("ssc110", jar_snapshot), ("addon192", addon_snapshot), ("addon110", addon_snapshot)):
-        docs, manifest = loader(getattr(args, key), key)
+    legacy = [args.ssc192, args.ssc110, args.addon192, args.addon110, args.wiki]
+    if any(legacy) != all(legacy) or (not args.addon_main and not all(legacy)):
+        parser.error("Supply --addon-main or supply all five historical sources")
+    if args.compatible_jar and not args.addon_main:
+        parser.error("--compatible-jar requires --addon-main")
+    manifest_path = OUTPUT / "manifest.json"
+    manifests = json.loads(manifest_path.read_text("utf-8")) if manifest_path.is_file() else {}
+    all_docs = {}
+    if all(legacy):
+        for key, loader in (("ssc192", jar_snapshot), ("ssc110", jar_snapshot), ("addon192", addon_snapshot), ("addon110", addon_snapshot)):
+            docs, manifests[key] = loader(getattr(args, key), key)
+            all_docs.update(docs)
+        docs, manifests["wiki110"] = wiki_snapshot(args.wiki)
         all_docs.update(docs)
-        manifests[key] = manifest
-    docs, manifest = wiki_snapshot(args.wiki)
-    all_docs.update(docs)
-    manifests["wiki110"] = manifest
+    if args.addon_main:
+        docs, manifest = addon_snapshot(args.addon_main, "addon-main")
+        if args.compatible_jar:
+            include_equivalent_jars(args.addon_main, args.compatible_jar, docs, manifest)
+        all_docs.update(docs)
+        manifests["addon-main"] = manifest
     all_docs["manifest.json"] = json.dumps(manifests, ensure_ascii=False, indent=2) + "\n"
     if args.check:
-        assert set(all_docs) == {p.name for p in OUTPUT.iterdir() if p.is_file()}, "Snapshot file set differs"
+        known = {p.name for p in OUTPUT.iterdir() if p.is_file()}
+        selected = {name for name in known if (args.addon_main if name.startswith("addon-main-") else all(legacy))}
+        assert set(all_docs) == selected | {"manifest.json"}, "Snapshot file set differs"
         for name, content in all_docs.items():
             assert (OUTPUT / name).read_text("utf-8") == content, f"Snapshot is stale: {name}"
     else:
         OUTPUT.mkdir(parents=True, exist_ok=True)
         for name, content in all_docs.items():
             (OUTPUT / name).write_text(content, "utf-8", newline="\n")
-    license_path = OUTPUT.parent / "licenses/CC-BY-NC-SA-4.0.txt"
-    license_text = (args.wiki / "LICENSES/CC-BY-NC-SA-4.0.txt").read_text("utf-8")
-    if args.check:
-        assert license_path.read_text("utf-8") == license_text
-    else:
-        license_path.parent.mkdir(parents=True, exist_ok=True)
-        license_path.write_text(license_text, "utf-8")
+    if args.wiki:
+        license_path = OUTPUT.parent / "licenses/CC-BY-NC-SA-4.0.txt"
+        license_text = (args.wiki / "LICENSES/CC-BY-NC-SA-4.0.txt").read_text("utf-8")
+        if args.check:
+            assert license_path.read_text("utf-8") == license_text
+        else:
+            license_path.parent.mkdir(parents=True, exist_ok=True)
+            license_path.write_text(license_text, "utf-8")
     print(json.dumps({k: v.get("counts", {"pages": len(v["inputs_sha256"])}) for k, v in manifests.items()}, ensure_ascii=False))
 
 

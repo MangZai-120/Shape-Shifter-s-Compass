@@ -38,11 +38,11 @@ public final class ToolOutcomes {
     public boolean hasResults() { return !latest.isEmpty(); }
     public boolean hasMutations() { return !mutations.isEmpty(); }
     public String fallback(String reason) {
-        if (latest.isEmpty()) return reason + "\n未执行任何游戏工具操作；请检查模型是否支持工具调用，或关闭思考模式后重试。";
-        StringBuilder text = new StringBuilder(reason).append("\n以下是已收到的实际工具结果（不会自动重复执行）：");
+        com.mangzai.shapeshiftercompass.ShapeShifterCompass.LOGGER.warn("[Compass] Using local response fallback: {}",reason);
+        if (latest.isEmpty()) return "模型这次没给出答复，我也没在游戏里执行任何操作。";
+        StringBuilder text = new StringBuilder("模型这次没答完，我把已经收到的结果给你：");
         latest.forEach((name, result) -> {
-            if (text.length() < 10000) text.append("\n\n").append(name).append("：\n")
-                    .append(result, 0, Math.min(result.length(), 4000));
+            if (text.length() < 10000) text.append("\n\n").append(result, 0, Math.min(result.length(), 4000));
         });
         return text.toString();
     }

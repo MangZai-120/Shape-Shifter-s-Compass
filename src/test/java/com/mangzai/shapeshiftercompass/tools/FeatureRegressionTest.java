@@ -207,6 +207,7 @@ public final class FeatureRegressionTest {
     }
     public static final class Probe {
         public static void run() throws Exception {
+            SeedMapRegression.run();
             allocations(); evidence(); stacks();
             com.mangzai.shapeshiftercompass.ShapeShifterCompass.registerTools();
             com.mangzai.shapeshiftercompass.knowledge.KnowledgeBase.load();

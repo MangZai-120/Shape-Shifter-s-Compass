@@ -3,7 +3,7 @@
   "id": "ssc_compass",
   "version": "${version}",
   "name": "Shape Shifter's Compass",
-  "description": "In-game AI assistant: reads your inventory / equipment / Trinkets / crafting grid on demand, and answers SSC / SSCA mechanics questions via a built-in knowledge base.",
+  "description": "In-game AI assistant: reads your inventory / equipment / Trinkets / crafting grid on demand, and answers SSC / SSCA mechanics questions using built-in, personal and optional server-synced knowledge packs.",
   "authors": [
     "MangZai-120"
   ],
@@ -14,7 +14,7 @@
   },
   "license": "MIT",
   "icon": "assets/ssc_compass/icon.png",
-  "environment": "client",
+  "environment": "*",
   "entrypoints": {
     "client": [
       "com.mangzai.shapeshiftercompass.ShapeShifterCompass"
@@ -24,10 +24,16 @@
     ],
     "rei_client": [
       "com.mangzai.shapeshiftercompass.compat.CompassReiPlugin"
+    ],
+    "main": [
+      "com.mangzai.shapeshiftercompass.knowledge.CompassServer"
     ]
   },
   "mixins": [
-    "ssc_compass.client.mixins.json"
+    {
+      "config": "ssc_compass.client.mixins.json",
+      "environment": "client"
+    }
   ],
   "depends": {
     "fabricloader": ">=0.16.10",
