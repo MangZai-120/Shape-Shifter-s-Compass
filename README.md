@@ -2,6 +2,8 @@
 
 [打开在线编辑器](https://mangzai-120.github.io/Shape-Shifter-s-Compass/)
 
+[使用教程](https://mangzai-120.github.io/Shape-Shifter-s-Compass/#guide)从制作一份主城指南开始，带你选择 Minecraft 版本标签、编写条目、校验导出，以及发布服务器资料。
+
 在任意电脑的现代浏览器中打开上面的链接即可使用，无需安装 Minecraft、Node.js 或登录 GitHub。导入的资料包在当前浏览器内处理。要换到另一台电脑继续编辑，请先导出 ZIP，再在新电脑上导入。
 
 双击 `index.html` 可离线使用。网页处理本机文件。导入已有 ZIP 后可以切换库、编辑条目、预览正文或打开源文件定位错误。导出前会检查整个包，原有贴图等其他 Minecraft 资源随原包保留。关闭页面前请导出修改。

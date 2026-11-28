@@ -14,9 +14,10 @@ function field(parent,title,value,change,options=null,rows=0){
     if(options)for(const [key,name] of Object.entries(options))n.add(new Option(name,key));
     if(rows)n.rows=rows;n.value=value??"";n.onchange=guard(()=>change(n.value));add(parent,add(label,n));return n;
 }
-function modal(title,fields,submit){
+function modal(title,fields,submit,extraFields){
     const dialog=$("dialog"),form=dialog.querySelector("form"),box=$("dialogFields");box.replaceChildren();$("dialogTitle").textContent=title;
     const values={};for(const [k,label,val,options] of fields){const n=field(box,label,val,()=>{},options);n.required=true;values[k]=n;}
+    if(extraFields)extraFields(box);
     form.onsubmit=guard(ev=>{ev.preventDefault();if(ev.submitter?.value==="cancel"){dialog.close();return;}
         submit(Object.fromEntries(Object.entries(values).map(([k,n])=>[k,n.value.trim()])));dialog.close();render();});
     dialog.showModal();
@@ -74,9 +75,27 @@ function render(){
     field(grid,"用途",db.meta.role,v=>{db.meta.role=v;if(v!=="sync")selection.delete(key(pack,library));save(true);},roleNames);
     field(grid,"分类",db.meta.type,v=>{db.meta.type=v;save(true);},typeNames);
     field(box,"简介",db.meta.description,v=>{db.meta.description=v;save();});
-    const more=el("details");more.append(el("summary","版本与数据库关联"));box.append(more);
-    field(more,"适用版本（每行填写 模组ID=版本，Minecraft 使用 minecraft）",Object.entries(db.meta.versions??{}).map(([k,v])=>k+"="+v).join("\n"),v=>{
-        const values={};for(const line of v.split("\n").filter(x=>x.trim())){const n=line.indexOf("=");if(n<1||!line.slice(n+1).trim())throw Error("版本格式应为 minecraft=1.20.1");values[line.slice(0,n).trim()]=line.slice(n+1).trim();}
+    versionPicker(box,{
+        id:"database-minecraft", title:"数据库适用的 Minecraft 版本（可多选）",
+        selected:(db.meta.versions?.minecraft??"").split(",").map(v=>v.trim()).filter(Boolean),
+        change(versions){
+            const conditions={...db.meta.versions};
+            if(versions.length)conditions.minecraft=versions.join(",");
+            else delete conditions.minecraft;
+            db.meta.versions=conditions;save();
+        }
+    });
+    const more=el("details");more.append(el("summary","模组版本与数据库关联"));box.append(more);
+    const modVersions=Object.entries(db.meta.versions??{}).filter(([key])=>key!=="minecraft");
+    field(more,"适用的模组版本（每行填写 模组ID=版本）",modVersions.map(([k,v])=>k+"="+v).join("\n"),v=>{
+        const values=Object.create(null);
+        for(const line of v.split("\n").filter(x=>x.trim())){
+            const n=line.indexOf("="),key=line.slice(0,n).trim();
+            if(n<1||!key||!line.slice(n+1).trim())throw Error("模组版本示例：ssc_addon=8.0.1*");
+            if(key.toLowerCase()==="minecraft")throw Error("请在上方搜索并选择 Minecraft 版本标签。");
+            values[key]=line.slice(n+1).trim();
+        }
+        if(db.meta.versions?.minecraft)values.minecraft=db.meta.versions.minecraft;
         db.meta.versions=values;save();
     },null,2);
     const associates=new Set(db.meta.related_databases??[]);const others=new Map();
@@ -156,7 +175,13 @@ function release(panel){
         }));
 }
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;notice("");render();});
-$("newPack").onclick=()=>modal("新建资源包",[["name","资源包文件名","我的资料包-"+(packs.size+1)+".zip"],["format","游戏版本","15",{"15":"Minecraft 1.20.1","34":"Minecraft 1.21.1"}]],a=>newProject(a.name,a.format));
+$("newPack").onclick=()=>{
+    let target="1.20.1";
+    modal("新建资源包",[["name","资源包文件名","我的资料包-"+(packs.size+1)+".zip"]],
+        a=>newProject(a.name,compassPackFormats.get(target)),
+        box=>versionPicker(box,{id:"pack-minecraft",title:"资源包目标版本（单选）",selected:[target],
+            single:true,change:([version])=>{target=version;}}));
+};
 $("import").onclick=()=>$("files").click();
 async function importFiles(inputs){
     for(const file of inputs){
@@ -173,3 +198,14 @@ $("export").onclick=guard(()=>{const files=packs.get(pack),r=S.inspect(files);re
 const single=btn("导出本库登记 JSON",()=>{const db=S.inspect(packs.get(pack)).dbs.get(library);if(!db)throw Error("请先选中有效数据库");download(S.json(S.registration(pack,library)), "registration.json","application/json");notice("将 registration.json 放进 "+(db.meta.role==="sync"?"server":"client")+"/"+db.meta.name+"/");});
 document.querySelector(".actions").prepend(single);
 newProject("我的资料包.zip",15);
+
+const guide=$("guide");
+function syncGuide(){
+    if(location.hash==="#guide" && !guide.open)guide.showModal();
+    else if(location.hash!=="#guide" && guide.open)guide.close();
+}
+window.addEventListener("hashchange",syncGuide);
+guide.addEventListener("close",()=>{
+    if(location.hash==="#guide")history.replaceState(null,"",location.href.split("#")[0]);
+});
+syncGuide();

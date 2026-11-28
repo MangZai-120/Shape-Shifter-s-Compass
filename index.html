@@ -1,10 +1,32 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Compass · 资料工坊</title><link rel="stylesheet" href="studio.css"><script defer src="studio.js"></script><script defer src="editor.js"></script></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Compass · 资料工坊</title><link rel="stylesheet" href="studio.css"><script defer src="studio.js"></script><script defer src="minecraft-versions.js"></script><script defer src="version-picker.js"></script><script defer src="editor.js"></script></head>
 <body><aside><header><img src="compass.png" alt=""><div><small>SHAPE SHIFTER’S COMPASS</small><strong>资料工坊</strong></div></header>
 <div class="side-tools"><button id="newPack">新建资源包</button><button id="import">导入 ZIP</button><input id="files" type="file" accept=".zip" multiple hidden></div>
 <nav aria-label="资源包和数据库" id="tree"></nav><div class="side-foot">修改保存在本页，导出 ZIP 后可继续编辑。</div></aside>
-<main><div class="crumb"><span>Compass Wiki</span>　/　资料工坊　/　<b id="crumb"></b></div>
+<main><div class="crumb"><div><span>Compass Wiki</span>　/　资料工坊　/　<b id="crumb"></b></div><a class="guide-link" href="#guide">使用教程</a></div>
 <div class="headline"><div><div class="eyebrow">资源包编辑器</div><h1 id="heading"></h1></div><div class="actions"><button id="validate">检查当前包</button><button class="primary" id="export">导出资源包</button></div></div>
 <div class="tabs" role="tablist"><button data-tab="edit">数据库</button><button data-tab="preview">阅读预览</button><button data-tab="release">服务器发布</button><button data-tab="source">源文件</button></div>
 <div id="notice" role="status" aria-live="polite" hidden></div><section id="panel"></section></main>
-<dialog id="dialog"><form method="dialog"><h2 id="dialogTitle"></h2><div id="dialogFields"></div><footer><button value="cancel" formnovalidate>取消</button><button class="primary" value="ok">确定</button></footer></form></dialog></body></html>
+<dialog id="dialog"><form method="dialog"><h2 id="dialogTitle"></h2><div id="dialogFields"></div><footer><button value="cancel" formnovalidate>取消</button><button class="primary" value="ok">确定</button></footer></form></dialog>
+<dialog id="guide" aria-labelledby="guide-title">
+  <div class="guide-head"><h2 id="guide-title">资料工坊使用教程</h2><form method="dialog"><button autofocus>返回编辑器</button></form></div>
+  <div class="guide-body">
+    <h3>做一份「主城指南」</h3>
+    <ol>
+      <li><strong>建包或导入。</strong>点「新建资源包」，取名「主城指南.zip」。搜索并点选一个目标游戏版本，再点「确定」。工坊会填好资源包格式。已有作品可以点「导入 ZIP」，或把 ZIP 拖进页面。</li>
+      <li><strong>填写库信息。</strong>在左侧选中「我的资料库」，把名称改成「主城地图」，数据库 ID 填 <code>demo:spawn_map</code>，分类选「地图」。给自己用时选「客机资料」，准备发给全服玩家时选「允许主机同步」。简介可以写「介绍主城设施的位置和用途」，之后生成目录会用到它。</li>
+      <li><strong>选择资料适用的版本。</strong>在「数据库适用的 Minecraft 版本」里搜 <code>1.20</code>，点 <strong>1.20.1</strong> 就会添加标签。如果资料也适用于 1.21.1，再搜一次并点选。命中任一标签即可使用这份资料。点标签上的 × 移除，全部移除后不限 Minecraft 版本。「模组版本与数据库关联」可另设模组条件。</li>
+      <li><strong>写一条可检索的资料。</strong>把第一条标题改成「主城仓库在哪」，在「Markdown 正文」填写「从出生点向东走 80 格，蓝色屋顶就是公共仓库。」点「阅读预览」核对。再写一个地点时点「新增条目」。改标题时保留条目 ID，已有的覆盖关系就能继续使用。</li>
+      <li><strong>检查、导出并安装。</strong>点「检查当前包」。有文件错误时，用「定位文件」查看提示，修好后再检查。通过后点「导出资源包」。个人使用时，把 ZIP 放进游戏实例的 <code>resourcepacks/</code>，在 Minecraft 资源包界面启用它，再打开 Compass 问「主城仓库在哪」。</li>
+    </ol>
+    <h3>服主怎样把资料同步给玩家？</h3>
+    <ol>
+      <li>把准备同步的库设为「允许主机同步」，在「服务器发布」勾选它们。多个 ZIP 可以一起导入，只勾选希望发送的库。</li>
+      <li>整份发布清单需要恰好一个 <code>info</code> 目录库。第一次制作时，先选中想存放目录的包，点「生成 info 草稿」。核对目录是否指向正确的库，回到「服务器发布」点「检查发布清单」。已有目录时可直接勾选。</li>
+      <li>切换到每个使用的包，分别点「导出资源包」，把导出的 ZIP 按原文件名放进服务端 <code>resourcepacks/</code>。再点「导出服务器登记 JSON」，把登记压缩包解压到 <code>config/ssc_compass/</code>，使登记文件位于 <code>server/数据库名称/registration.json</code>。</li>
+      <li>开服或执行 <code>/compassdb reload</code>。开启服务器数据库同步的玩家进服时会自动检查，已经在线的玩家可以在罗盘配置里点「重新同步资料」。</li>
+    </ol>
+    <p class="guide-note"><strong>保存与换电脑</strong>　编辑内容保存在当前页面里。关闭或刷新前先导出各个改过的 ZIP，下次导入就能接着写。点「返回编辑器」会回到你刚才编辑的位置。</p>
+  </div>
+</dialog>
+</body></html>
