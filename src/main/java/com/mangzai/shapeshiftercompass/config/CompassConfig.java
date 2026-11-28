@@ -38,6 +38,7 @@ public class CompassConfig {
     public int hudFontPct = 75;
     public int chatFontPct = 100;
     public int hudBoxHeight = 112;
+    public boolean syncServerDatabases = true;
     public boolean cheatEnabled = false;
 
     public static CompassConfig get() {

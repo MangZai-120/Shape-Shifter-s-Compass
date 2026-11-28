@@ -80,6 +80,7 @@ public final class FeatureRegressionTest {
     }
     public static final class Probe {
         public static void run() throws Exception {
+            SeedMapRegression.run();
             allocations(); evidence(); stacks();
             com.mangzai.shapeshiftercompass.ai.AiResponseRegressionTest.run();
             Class<?> handled=Class.forName("net.minecraft.client.gui.screen.ingame.HandledScreen",false,Probe.class.getClassLoader());

@@ -57,5 +57,7 @@
   "ssc_compass.overlay.close": "Close",
   "ssc_compass.overlay.no_ssc": "Shape Shifter's Curse mod is not loaded",
   "ssc_compass.chat.evidence": "Sources",
-  "ssc_compass.chat.no_evidence": "No query evidence was saved for this answer."
+  "ssc_compass.chat.no_evidence": "No query evidence was saved for this answer.",
+  "ssc_compass.config.database_sync": "Sync server databases",
+  "ssc_compass.config.database_refresh": "Resync databases"
 }

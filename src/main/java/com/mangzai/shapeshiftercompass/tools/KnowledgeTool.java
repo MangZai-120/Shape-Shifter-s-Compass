@@ -13,10 +13,7 @@ public class KnowledgeTool implements CompassTool {
 
     @Override
     public String description() {
-        return "检索《幻形者诅咒》SSC 与附属 SSCA 的预置知识库，涵盖形态、进化途径、机制、物品、指令等。"
-                + "自动按当前安装的 SSC 1.9.2 / 1.10.x 与 SSCA 版本筛选并返回来源。"
-                + "涵盖法术书、符文研究、进化、物品、配方与指令；数值为对应版本默认值，服务器数据包优先。"
-                + "不含剧情故事或具体法术的符文解法。";
+        return "查询当前服务器、个人与内置资料。首次省略 database，优先检查 info 目录。按目录返回的数据库 ID 再查，或用 * 跨库检索。资料按已安装版本筛选。";
     }
 
     @Override
@@ -26,6 +23,9 @@ public class KnowledgeTool implements CompassTool {
         query.addProperty("type", "string");
         query.addProperty("description", "要检索的关键词或问题，如「月髓环」「使魔进化」「白名单」「美西螈湿润度」");
         props.add("query", query);
+        JsonObject db=new JsonObject();
+        db.addProperty("type","string");db.addProperty("description","目录给出的数据库 ID，或 * 搜索所有适用库。");
+        props.add("database",db);
         JsonArray req = new JsonArray();
         req.add("query");
         JsonObject p = new JsonObject();
@@ -40,6 +40,6 @@ public class KnowledgeTool implements CompassTool {
         if (args == null || !args.has("query")) {
             return "缺少参数 query。";
         }
-        return KnowledgeBase.search(args.get("query").getAsString(), 3);
+        return KnowledgeBase.search(args.get("query").getAsString(), 3, args.has("database") ? args.get("database").getAsString() : null);
     }
 }

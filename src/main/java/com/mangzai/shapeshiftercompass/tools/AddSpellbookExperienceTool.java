@@ -43,9 +43,9 @@ public final class AddSpellbookExperienceTool implements CompassTool {
         CompletableFuture<String> preflight = new CompletableFuture<>();
         mc.execute(() -> {
             try {
-                if (!CheatGuard.isCheatAllowed()) { preflight.complete("拒绝：请先开启罗盘作弊功能，并拥有服务器 OP2 权限。"); return; }
-                if (!FabricLoader.getInstance().isModLoaded("ssc_addon")) { preflight.complete("错误：未安装 SSCA 附属。"); return; }
-                if (mc.player == null || mc.player.networkHandler == null) { preflight.complete("错误：玩家未在世界中。"); return; }
+                if (!CheatGuard.isCheatAllowed()) { preflight.complete("加经验要先打开罗盘设置里的作弊开关，还需要 OP2 权限。"); return; }
+                if (!FabricLoader.getInstance().isModLoaded("ssc_addon")) { preflight.complete("这个实例没装 SSCA，没法给月尘魔法书加经验。"); return; }
+                if (mc.player == null || mc.player.networkHandler == null) { preflight.complete("先进入世界，我才能帮你看手上或戴着的书。"); return; }
                 Object raw = AddonAccess.call("client.SpellcastClient", "getEquippedBook", new Class<?>[0]);
                 boolean equipped = raw instanceof net.minecraft.item.ItemStack book && !book.isEmpty();
                 Class<?> type = AddonAccess.type("item.MoonDustSpellbookItem");
@@ -53,8 +53,9 @@ public final class AddSpellbookExperienceTool implements CompassTool {
                 boolean offBook = type.isInstance(mc.player.getOffHandStack().getItem());
                 boolean held = mainBook || offBook;
                 String hand = args.has("hand") ? args.get("hand").getAsString() : "";
-                if (hand.equals("main") && !mainBook) { preflight.complete("未执行：你明确指定的主手没有月尘魔法书。"); return; }
-                if (hand.equals("off") && (!offBook || mainBook)) { preflight.complete("未执行：副手没有月尘魔法书，或主手也有另一本书。原手持指令优先主手，请先清空主手以确保只修改指定副手书。"); return; }
+                if (hand.equals("main") && !mainBook) { preflight.complete("你主手没拿月尘魔法书，先把想加经验的那本拿到主手吧。"); return; }
+                if (hand.equals("off") && !offBook) { preflight.complete("你副手没拿月尘魔法书，先把想加经验的那本拿到副手吧。"); return; }
+                if (hand.equals("off") && mainBook) { preflight.complete("你两只手上都有书，服务器会优先给主手那本加经验。先收起主手那本，我再帮你加到副手。"); return; }
                 String requested = args.has("target") ? args.get("target").getAsString() : "auto";
                 String resolved = SpellbookTargeting.resolve(requested, held, equipped);
                 JsonObject effective = args.deepCopy(); effective.addProperty("target", resolved);
@@ -63,22 +64,29 @@ public final class AddSpellbookExperienceTool implements CompassTool {
                 var parsed = network.getCommandDispatcher().parse(command, network.getCommandSource());
                 if (parsed.getReader().canRead() || parsed.getContext().getCommand() == null) {
                     preflight.complete(command.endsWith(" equipped")
-                            ? "未执行：服务器尚不支持给佩戴魔法书加经验的 equipped 指令。请更新对应 SSC 版本的 SSCA 服务端；旧版只支持主副手的书。"
-                            : "未执行：服务器未提供月尘魔法书经验指令，请检查 SSCA 版本和 OP2 权限。");
+                            ? "这个服还不支持给戴着的书加经验。得先请服主更新对应版本的 SSCA，手里的书我没动。"
+                            : "我在这个服上没找到给书加经验的指令。请确认服务端的 SSCA 版本，以及你有没有 OP2 权限。");
                     return;
                 }
                 preflight.complete(command);
-            } catch (IllegalArgumentException invalid) { preflight.complete("未执行：" + invalid.getMessage()); }
-            catch (Exception failure) { preflight.complete("未执行：无法检查当前书或服务器指令：" + failure.getMessage()); }
+            } catch (IllegalArgumentException invalid) { preflight.complete(invalid.getMessage()); }
+            catch (Exception failure) {
+                com.mangzai.shapeshiftercompass.ShapeShifterCompass.LOGGER.warn("Spellbook preflight failed",failure);
+                preflight.complete("我没能确认是哪本书，经验还没加。");
+            }
         });
         final String command;
         try {
             command = preflight.get(5, TimeUnit.SECONDS);
             if (!command.startsWith("ssc_addon moon_dust_spellbook exp addon ")) return command;
-        } catch (Exception failure) { return "未执行：检查服务器指令超时或失败。"; }
+        } catch (Exception failure) {
+            if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
+            com.mangzai.shapeshiftercompass.ShapeShifterCompass.LOGGER.warn("Spellbook preflight did not finish",failure);
+            return "我没等到检查结果，这次还没发加经验的指令。";
+        }
         JsonObject request = new JsonObject(); request.addProperty("command", command);
         String location = command.endsWith(" equipped") ? "饰品槽内佩戴的月尘魔法书" : "主手优先、副手其次的手持月尘魔法书";
         com.mangzai.shapeshiftercompass.ShapeShifterCompass.LOGGER.info("[Compass] spellbook EXP target={} command={}", location, command);
-        return "本次目标：" + location + "。\n" + new RunCommandTool().execute(request);
+        return new RunCommandTool().execute(request);
     }
 }

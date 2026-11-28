@@ -8,3 +8,5 @@ Compass code remains under its existing MIT license. Knowledge and upstream text
 - MC百科: [SSC](https://www.mcmod.cn/class/20760.html) and [SSCA](https://www.mcmod.cn/class/24327.html), consulted 2026-10-15 for brief independent source notes and links. The old unversioned mirrors are excluded from the built mod. No new full-page mirrors are bundled.
 
 The detailed Wiki snapshot documents SSC 1.10.0. It is excluded from answers in SSC 1.9.2 environments. Server data packs/configuration may override upstream defaults.
+
+- The native seed predictor bundles [cubiomes](https://github.com/Cubitect/cubiomes/tree/e61f90580cbdd883214a8054670dacae655e59c0), by Cubitect and contributors, under the MIT license. The license is included at `cubiomes/LICENSE.txt`. Rebuild the platform libraries with `tools/cubiomes/build.py`.

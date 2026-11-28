@@ -25,6 +25,17 @@ import java.util.function.Consumer;
  */
 public class AiClient {
     private static final Gson GSON = new Gson();
+    private static final String REPLY_STYLE = loadReplyStyle();
+
+    private static String loadReplyStyle() {
+        try (var input = AiClient.class.getResourceAsStream("/compass/skills/plain-speech/SKILL.md")) {
+            if (input == null) throw new java.io.IOException("Missing plain-speech/SKILL.md");
+            return new String(input.readAllBytes(), StandardCharsets.UTF_8).strip();
+        } catch (java.io.IOException error) {
+            ShapeShifterCompass.LOGGER.warn("Could not load the Compass reply style", error);
+            return "";
+        }
+    }
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15))
             .build();
@@ -65,7 +76,7 @@ public class AiClient {
         CompassState.setBusy(true);
         if (action != null) {
             MinecraftClient mc = MinecraftClient.getInstance();
-            ShapeShifterCompass.LOGGER.info("[Compass] explicit book EXP request uses local action; no AI request");
+            ShapeShifterCompass.LOGGER.info("[Compass] Executing local tool {}", action.tool());
             currentFuture = CompletableFuture.supplyAsync(() -> runTool(mc, action.tool(), action.args(), generation, new ToolOutcomes()))
                     .whenComplete((reply, failure) -> {
                 mc.execute(() -> { if (generation == activeGeneration && !cancelled) {
@@ -76,20 +87,27 @@ public class AiClient {
             });
             return;
         }
+        JsonArray msgs = requestMessages(messages, currentGameLanguage(), cheatStatusPrompt(cfg),
+                com.mangzai.shapeshiftercompass.memory.MemoryStore.promptBlock(),
+                com.mangzai.shapeshiftercompass.knowledge.KnowledgeBase.environmentPrompt());
+        doRound(cfg, msgs, 0, 0, 0, onOk, onErr, generation, new ToolOutcomes(), new AiRequestPolicy());
+    }
+
+    static JsonArray requestMessages(List<ChatMessage> messages, String language, String cheatStatus,
+                                     String memBlock, String environmentContext) {
         JsonArray msgs = new JsonArray();
         // 运行时注入玩家当前游戏语言，供 AI 决定回复语言
         JsonObject langMsg = new JsonObject();
         langMsg.addProperty("role", "system");
         langMsg.addProperty("content", "The player's current Minecraft game language code is \""
-                + currentGameLanguage() + "\". Follow the [Language] rule in your system instructions.");
+                + language + "\". Follow the [Language] rule in your system instructions.");
         msgs.add(langMsg);
         // 运行时注入当前作弊开关 + 真实 op 权限状态，避免 AI 在作弊关闭/无权限时仍生成作弊指令
         JsonObject cheatMsg = new JsonObject();
         cheatMsg.addProperty("role", "system");
-        cheatMsg.addProperty("content", cheatStatusPrompt(cfg));
+        cheatMsg.addProperty("content", cheatStatus);
         msgs.add(cheatMsg);
         // 运行时注入玩家更正记忆（联网核对后仍坚持的更正，跨对话持久），供 AI 优先采用
-        String memBlock = com.mangzai.shapeshiftercompass.memory.MemoryStore.promptBlock();
         if (memBlock != null) {
             JsonObject memMsg = new JsonObject();
             memMsg.addProperty("role", "system");
@@ -104,9 +122,9 @@ public class AiClient {
         }
         JsonObject environment = new JsonObject();
         environment.addProperty("role", "system");
-        environment.addProperty("content", com.mangzai.shapeshiftercompass.knowledge.KnowledgeBase.environmentPrompt());
+        environment.addProperty("content", environmentContext + "\n\n" + REPLY_STYLE);
         msgs.add(environment);
-        doRound(cfg, msgs, 0, 0, 0, onOk, onErr, generation, new ToolOutcomes(), new AiRequestPolicy());
+        return msgs;
     }
 
     private static String currentGameLanguage() {
@@ -124,14 +142,14 @@ public class AiClient {
         boolean op = CheatGuard.isOp();
         if (cheatOn && op) {
             return "[Cheat status] Cheat mode is currently ENABLED and the player has OP permission. "
-                    + "You MAY use get_seed, locate_structure, run_command and add_spellbook_experience when the player requests it.";
+                    + "You MAY use query_seed_map for vanilla seed predictions, get_seed, locate_structure, run_command and add_spellbook_experience when requested.";
         }
         String reason;
         if (!cheatOn && !op) reason = "cheat mode is turned OFF and the player does NOT have OP permission";
         else if (!cheatOn) reason = "cheat mode is turned OFF";
         else reason = "the player does NOT have OP permission";
         return "[Cheat status] Cheat mode is currently UNAVAILABLE because " + reason + ". "
-                + "You MUST NOT call run_command, set_player_data, add_spellbook_experience, get_seed or locate_structure, and you MUST NOT write out or suggest any "
+                + "You MUST NOT call run_command, set_player_data, add_spellbook_experience, get_seed, query_seed_map or locate_structure, and you MUST NOT write out or suggest any "
                 + "cheat command for the player to run. If the player asks for something that needs cheats, politely explain "
                 + "that they must first enable Cheat mode in the settings and have OP permission.";
     }
